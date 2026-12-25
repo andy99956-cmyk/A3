@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
 <style>
 :root{color-scheme:light;--teal:#0b5563;--deep:#073b46;--red:#d9381e;--redd:#9c2410;--sun:#ffd34d;--paper:#fffdf5;--ink:#12292e;--line:#b9d3d3}
-*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{touch-action:none;height:100%;margin:0;overflow:hidden;background:var(--deep)}
 body{color:var(--ink);font:20px/1.5 Huninn,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 #stage,#stage *,#pad,#pad *{touch-action:none}.scr,.scr *{touch-action:pan-y}
@@ -49,7 +49,8 @@ h1,h2,p{margin:0}
 
 <style>
 #pad{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:16px 16px calc(22px + env(safe-area-inset-bottom));background:var(--teal);border-top:5px solid var(--deep);touch-action:none}
-#dir{display:flex;gap:10px;touch-action:none}
+#dir{display:flex;gap:10px}
+#dir,#jump{position:relative}.key>*{pointer-events:none}.hit{position:absolute;inset:-10px;z-index:2;pointer-events:auto!important}
 .key{display:grid;place-items:center;width:92px;height:104px;border-radius:24px;background:var(--paper);border:4px solid var(--deep);box-shadow:0 7px 0 var(--deep);touch-action:none;font-size:20px;line-height:1.1;color:var(--deep)}
 .key svg{width:44px;height:44px}
 #jump{width:132px;height:112px;border-radius:56px;background:var(--red);color:#fff;font-size:42px}
@@ -61,8 +62,9 @@ h1,h2,p{margin:0}
   <div id="dir">
     <div class="key" id="kl"><svg viewBox="0 0 40 40"><path d="M27 6v28L7 20z" fill="currentColor"/></svg><span>左</span></div>
     <div class="key" id="kr"><svg viewBox="0 0 40 40"><path d="M13 6v28l20-14z" fill="currentColor"/></svg><span>右</span></div>
+    <i class="hit"></i>
   </div>
-  <div class="key" id="jump">跳</div>
+  <div class="key" id="jump"><span>跳</span><i class="hit"></i></div>
 </div>
 </div>
 
@@ -109,7 +111,7 @@ fieldset{border:0;padding:0;margin:0 0 16px}legend{font-size:23px;padding:0;marg
 </section>
 <section class="scr dim" id="levels" hidden><div class="card wide"><h2>想去哪裡走走？</h2><div id="lv"></div><button class="btn" data-back>回上一頁</button></div></section>
 <section class="scr dim" id="how" hidden><div class="card"><h2>怎麼玩</h2><div class="how" id="howl"></div><button class="btn go" data-back>我知道了</button></div></section>
-<section class="scr dim" id="settings" hidden><div class="card"><h2>設定</h2><div id="opts"></div><button class="btn go" data-back>好了</button></div></section>
+<section class="scr dim" id="settings" hidden><div class="card"><h2>設定</h2><div id="opts"></div><p class="note c">版本 3</p><button class="btn go" data-back>好了</button></div></section>
 <section class="scr dim" id="pause" hidden><div class="card"><h2>先休息一下</h2><button class="btn go" id="resume">繼續玩</button><button class="btn" id="again">這一關重新開始</button><button class="btn" id="pSet">設定</button><div class="row"><button class="btn" id="pLv">選擇關卡</button><button class="btn" id="pHome">回首頁</button></div></div></section>
 <section class="scr dim" id="clear" hidden><div class="card c"><h2 id="cT"></h2><div id="cS"></div><p id="cP"></p><p class="note" id="cR" hidden>已經玩了一陣子，起來喝口水、看看遠方，再繼續也不遲。</p><button class="btn go" id="next"></button><div class="row"><button class="btn" id="cA">再玩一次</button><button class="btn" id="cL">選擇關卡</button></div></div></section>
 
@@ -458,7 +460,7 @@ function draw(){
   if(!['lamp','fire'].includes(t.am))ambient(g,t.am,time);
 }
 function resize(){
-  const r=$('stage').getBoundingClientRect();if(r.width<2||r.height<2)return;dpr=min(2,devicePixelRatio||1);cv.width=r.width*dpr;cv.height=r.height*dpr;
+  const r={width:$('stage').clientWidth,height:$('stage').clientHeight};if(r.width<2||r.height<2)return;dpr=min(2,devicePixelRatio||1);cv.width=r.width*dpr;cv.height=r.height*dpr;
   sc=min(r.height/540,r.width/450);VW=r.width/sc;VH=r.height/sc;offY=(VH-540)*.72;if(W&&lay)draw();
 }
 function camera(dt){
@@ -556,13 +558,17 @@ cv.addEventListener('pointerdown',e=>{if(mode==='play'){audio();press()}}); // �
 addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!touch){touch=true;if(cur===null)show(null)}},true);
 /* 防止手機連點放大：遊戲區與按鍵直接擋掉預設手勢；選單的快速連點改由程式觸發按鈕 */
 const NP={passive:false};
-for(const n of[$('pad'),cv])n.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault()},NP);
+/* 遊玩中，除了真正的按鈕，所有觸控（含兩指同時按）都不交給瀏覽器處理 */
+for(const n of['touchstart','touchmove','touchend'])document.addEventListener(n,e=>{if(mode!=='play'||!e.cancelable)return;if(n!=='touchmove'&&e.target.closest?.('button'))return;e.preventDefault()},{passive:false,capture:true});
+/* 萬一瀏覽器仍然放大，就把整個遊戲反向縮回，剛好貼合看得到的範圍 */
+const vv=window.visualViewport,unzoom=()=>{const z=vv.scale;document.body.style.transformOrigin='0 0';document.body.style.transform=z>1.01?`translate(${vv.offsetLeft}px,${vv.offsetTop}px) scale(${1/z})`:''};
+if(vv)for(const n of['resize','scroll'])vv.addEventListener(n,unzoom);
 let tapT=0,tapX=0,tapY=0;
 addEventListener('touchstart',e=>{tapX=e.touches[0].clientX;tapY=e.touches[0].clientY;if(e.touches.length>1&&e.cancelable)e.preventDefault()},NP);
 addEventListener('touchend',e=>{const q=e.changedTouches[0],mv=Math.hypot(q.clientX-tapX,q.clientY-tapY)>12,n=e.timeStamp,fast=n-tapT<400;tapT=n;
   if(!fast||mv||e.defaultPrevented||!e.cancelable)return;e.preventDefault();const b=e.target.closest('button');if(b)b.click()},NP);
 addEventListener('dblclick',e=>e.preventDefault());
-for(const n of['gesturestart','gesturechange'])document.addEventListener(n,e=>e.preventDefault(),NP);
+for(const n of['gesturestart','gesturechange','gestureend'])document.addEventListener(n,e=>e.preventDefault(),NP);
 addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('blur',()=>{inp.l=inp.r=inp.j=0;dirP.clear();keyFx()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseG();last=0});
