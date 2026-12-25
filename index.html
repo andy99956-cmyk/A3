@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <title>樂遊寶島</title>
 <meta name="claude:search" content="中文橫向捲軸跳躍遊戲（平台遊戲、platformer），主角是戴斗笠的阿福伯與燙捲髮的阿滿姨，走過十二個台灣風景關卡，邊走邊撿橘子。適合長輩：大字、大按鈕、沒有時間限制、不會遊戲結束，並有自動走路的單鍵玩法。可用鍵盤或手機觸控遊玩。">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
 <style>
 :root{color-scheme:light;--teal:#0b5563;--deep:#073b46;--red:#d9381e;--redd:#9c2410;--sun:#ffd34d;--paper:#fffdf5;--ink:#12292e;--line:#b9d3d3}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;margin:0;overflow:hidden;background:var(--deep)}
+html,body{touch-action:none;height:100%;margin:0;overflow:hidden;background:var(--deep)}
 body{color:var(--ink);font:20px/1.5 Huninn,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
-button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+#stage,#stage *,#pad,#pad *{touch-action:none}.scr,.scr *{touch-action:pan-y}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
 button:focus-visible{outline:4px solid #1b6cff;outline-offset:3px}
 h1,h2,p{margin:0}
 [hidden]{display:none!important}
@@ -553,6 +554,15 @@ for(const n of['pointerup','pointercancel','lostpointercapture']){$('dir').addEv
 $('jump').addEventListener('pointerdown',e=>{e.preventDefault();audio();$('jump').setPointerCapture(e.pointerId);inp.j=1;press();keyFx()});
 cv.addEventListener('pointerdown',e=>{if(mode==='play'){audio();press()}}); // 點畫面任何地方也能跳
 addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!touch){touch=true;if(cur===null)show(null)}},true);
+/* 防止手機連點放大：遊戲區與按鍵直接擋掉預設手勢；選單的快速連點改由程式觸發按鈕 */
+const NP={passive:false};
+for(const n of[$('pad'),cv])n.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault()},NP);
+let tapT=0,tapX=0,tapY=0;
+addEventListener('touchstart',e=>{tapX=e.touches[0].clientX;tapY=e.touches[0].clientY;if(e.touches.length>1&&e.cancelable)e.preventDefault()},NP);
+addEventListener('touchend',e=>{const q=e.changedTouches[0],mv=Math.hypot(q.clientX-tapX,q.clientY-tapY)>12,n=e.timeStamp,fast=n-tapT<400;tapT=n;
+  if(!fast||mv||e.defaultPrevented||!e.cancelable)return;e.preventDefault();const b=e.target.closest('button');if(b)b.click()},NP);
+addEventListener('dblclick',e=>e.preventDefault());
+for(const n of['gesturestart','gesturechange'])document.addEventListener(n,e=>e.preventDefault(),NP);
 addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('blur',()=>{inp.l=inp.r=inp.j=0;dirP.clear();keyFx()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseG();last=0});
